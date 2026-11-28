@@ -1,0 +1,13 @@
+{
+  "appId": "com.mohamedgamal.almenna",
+  "appName": "المنة",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#0f5c4a"
+    }
+  }
+}

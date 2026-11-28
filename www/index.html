@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>المنة</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="x-v23.css">
+</head>
+<body>
+<a href="#main" class="skip" id="skip">تخطَّ إلى المحتوى</a>
+<header class="top">
+  <div class="bar">
+    <h1 id="apptitle">المنة في التفسير بالسنة وثقات الأئمة</h1>
+    <button type="button" id="btn-menu" aria-expanded="false" aria-controls="menu">القائمة</button>
+    <button type="button" id="btn-where">أين أنا</button>
+    <button type="button" id="btn-heads">العناوين</button>
+    <button type="button" id="btn-focus" aria-pressed="false">التركيز</button>
+  </div>
+  <nav id="menu" aria-label="أقسام التطبيق" hidden>
+    <ul class="tabs" id="tabs">
+      <li><button type="button" data-view="ayah">الآية وتفسيرها</button></li>
+    </ul>
+  </nav>
+  <div class="dl-bar" id="dlbar" hidden></div>
+</header>
+<div id="heads" hidden></div>
+<main id="main" tabindex="-1"><p class="loading">جاري تحميل التطبيق…</p></main>
+<div id="status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="alert" class="sr-only" role="alert" aria-atomic="true"></div>
+<script src="books.js"></script>
+<script src="util.js"></script>
+<script src="api-android.js"></script>
+<script src="app.js"></script>
+<script src="x-core.js"></script>
+<script src="x-views.js"></script>
+<script src="x-v23.js"></script>
+</body>
+</html>
