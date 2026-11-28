@@ -86,3 +86,6 @@ fieldset.v23-set legend { color: var(--accent); font-weight: bold; padding: 0 .4
 .reader p { line-height: 2; }
 .reader .page { background: var(--soft); border-radius: 6px; padding: 0 .3rem; }
 @media (max-width: 600px) { .ayah-text { font-size: 1.35rem; } .tiles { grid-template-columns: repeat(2, 1fr); } }
+.rw-list dd.rw-ctl { font-size: 1rem; background: transparent; padding: 0 0 .4rem; }
+.rw-listen { display: inline-flex; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
+.rw-listen button { min-height: 36px; font-size: .9rem; }

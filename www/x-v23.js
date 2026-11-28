@@ -208,6 +208,68 @@
   }
   V.searchBooks = searchBooks;
 
+  // ---------------------------------------------------------------- الاستماع إلى الآية بالرواية المختارة
+  // التلاوات من mp3quran.net مع توقيت كل آية، والترقيم فيها ترقيم الرواية نفسها، فنحوّل رقم آية حفص إلى رقمها في الرواية
+  const RREC = {
+    hafs: [['h', 'محمود خليل الحصري', 'everyayah:Husary_128kbps']],
+    qaloon: [[270, 'محمود خليل الحصري', 'mahmoud-husary/r5'], [75, 'علي بن عبد الرحمن الحذيفي', 'ali-hudhaifi/r2'], [208, 'الدوكالي محمد العالم', 'dokali-alim/r1']],
+    warsh: [[120, 'محمود خليل الحصري', 'mahmoud-husary/r3'], [14, 'ياسين الجزائري', 'yassen-jazairi/r1'], [80, 'عمر القزابري', 'omar-kazabri/r1'], [16, 'العيون الكوشي', 'laayoun-kouchi/r1'], [134, 'محمد سايد', 'muhammad-saayed/r1']],
+    bazzi: [[296, 'عكاشة كميني', 'okasha-kameny/r2']], qumbul: [],
+    doori: [[269, 'محمود خليل الحصري', 'mahmoud-husary/r4']], soosi: [[65, 'عبد الرشيد صوفي', 'abdulrasheed-sufi/r2']],
+    shouba: [[305, 'علي بن عبد الرحمن الحذيفي', 'ali-hudhaifi/r3']],
+  };
+  V.RREC = RREC;
+  const pad3 = (n) => String(n).padStart(3, '0');
+  function recOf(r) { const L = RREC[r] || []; const want = (S.settings.rwRec || {})[r]; return L.find((x) => String(x[0]) === String(want)) || L[0]; }
+  async function timings(id, s) {
+    const k = `almenna.rwt.${id}.${s}`;
+    try { const c = localStorage.getItem(k); if (c) return JSON.parse(c); } catch { /* none */ }
+    const t = JSON.parse(await window.MennaNet.withMirrors([`https://mp3quran.net/api/v3/ayat_timing?surah=${s}&read=${id}`], 30000));
+    const out = (Array.isArray(t) ? t : []).map((x) => [+x.ayah, +x.start_time, +x.end_time]);
+    try { localStorage.setItem(k, JSON.stringify(out)); } catch { /* full */ }
+    return out;
+  }
+  let rwAudio = null, rwStop = null;
+  function stopRw() { if (rwAudio) { rwAudio.pause(); rwAudio.src = ''; } rwAudio = null; if (rwStop) rwStop(); rwStop = null; }
+  V.stopRw = stopRw;
+  async function playRw(r, s, a, btn) {
+    stopRw();
+    const rec = recOf(r);
+    if (!rec) { alertMsg(`لا توجد تلاوة مسجلة بتوقيت الآيات لرواية ${RW[r][0]} حتى الآن.`); return; }
+    const label = btn ? btn.textContent : '';
+    const setBtn = (t) => { if (btn) btn.textContent = t; };
+    setBtn('جاري التحميل…'); announce(`جاري تحميل الآية برواية ${RW[r][0]} بصوت ${rec[1]}`);
+    let src, from = 0, to = null;
+    try {
+      if (r === 'hafs') {
+        src = `https://everyayah.com/data/Husary_128kbps/${pad3(s)}${pad3(a)}.mp3`;
+      } else {
+        const R = await data(`qiraat/riwayat/${s}.json`);
+        const m = R && R[String(a)] && R[String(a)].m && R[String(a)].m[r];
+        const T = await timings(rec[0], s);
+        if (!T.length) throw new Error('no timing');
+        const find = (n) => T.find((x) => x[0] === n);
+        if (m) { const x1 = find(m[0]), x2 = find(m[1]); if (!x1 || !x2) throw new Error('no ayah'); from = x1[1]; to = x2[2]; }
+        else if (a === 1) { const x1 = find(1); to = x1 ? x1[1] : null; }   // البسملة في الفاتحة ليست آية في هذه الرواية
+        else throw new Error('no map');
+        src = `https://server.mp3quran.net/${rec[2]}/${pad3(s)}.mp3`.replace('server.mp3quran.net', 'cdn.mp3quran.net/audio');
+      }
+    } catch (e) { setBtn(label); alertMsg('تعذّر تحميل التلاوة. تحقق من الإنترنت.'); return; }
+    const au = new Audio(); rwAudio = au; au.preload = 'auto'; au.src = src;
+    rwStop = () => setBtn(label);
+    au.addEventListener('loadedmetadata', () => { if (from) au.currentTime = from / 1000; au.play().catch(() => { setBtn(label); alertMsg('تعذّر تشغيل الصوت.'); }); }, { once: true });
+    au.addEventListener('playing', () => { setBtn('إيقاف الاستماع'); }, { once: true });
+    au.addEventListener('timeupdate', () => { if (to && au.currentTime * 1000 >= to) { stopRw(); announce('انتهت الآية'); } });
+    au.addEventListener('ended', () => stopRw());
+    au.addEventListener('error', () => { setBtn(label); alertMsg('تعذّر تشغيل التلاوة. تحقق من الإنترنت.'); });
+  }
+  V.playRw = playRw;
+  function listenBtn(r, short) {
+    const rec = recOf(r);
+    if (!rec) return `<span class="muted">لا توجد تلاوة لرواية ${RW[r][0].split(' عن ')[0]} بتوقيت الآيات بعد.</span>`;
+    return `<button type="button" data-v23="rw-play" data-r="${r}">استمع${short ? ` (${RW[r][0].split(' عن ')[0]})` : ` برواية ${RW[r][0]} — ${rec[1]}`}</button>`;
+  }
+
   // ---------------------------------------------------------------- ٢) القراءات
   function groupRw(dif) {
     const g = new Map();
@@ -225,7 +287,7 @@
     rs.forEach((r) => { (byQ[RW[r][1]] = byQ[RW[r][1]] || []).push(RW[r][0].split(' عن ')[0]); });
     return Object.entries(byQ).map(([q, list]) => {
       const all = { 'نافع': 2, 'ابن كثير': 2, 'أبو عمرو': 2, 'عاصم': 1 }[q];
-      return list.length >= all ? `${q} (${list.join(' و')})` : `${list.join(' و')} عن ${q}`;
+      return list.length >= all ? `${q} (${list.join(' و')})` : `${list.join(' و')} عن ${q === 'أبو عمرو' ? 'أبي عمرو' : q}`;
     }).join('، و');
   }
   async function riwayatHtml(s, a) {
@@ -237,13 +299,14 @@
     for (const [, hw, dif] of words) {
       for (const g of groupRw(dif)) (g.kind === 'f' ? farsh : usul).push([hw, g]);
     }
-    const line = ([hw, g]) => `<li><span class="w">﴿${esc(hw.replace(/[ۖۗۚۛۙۘ۞]/g, ''))}﴾</span> قرأها ${esc(whoRead(g.rs))}: <span class="rwd rw-${g.rs[0]}">«${esc(g.w.replace(/[ۖۗۚۛۙۘ۞]/g, ''))}»</span>، وبقية الروايات كرواية حفص.</li>`;
+    const line = ([hw, g]) => `<li><span class="w">﴿${esc(hw.replace(/[ۖۗۚۛۙۘ۞]/g, ''))}﴾</span> قرأها ${esc(whoRead(g.rs))}: <span class="rwd rw-${g.rs[0]}">«${esc(g.w.replace(/[ۖۗۚۛۙۘ۞]/g, ''))}»</span>، وبقية الروايات كرواية حفص.<br><span class="rw-listen">${g.rs.map((r) => listenBtn(r, true)).join(' ')} ${listenBtn('hafs', true)}</span></li>`;
     let h = `<h3>القراءات في كلمات الآية من مصاحف الروايات</h3>
       <p class="summary">مقارنة الآية بقراءة حفص بنصها في سبعة مصاحف أخرى طبعها مجمع الملك فهد بالروايات: قالون وورش عن نافع، والبزي وقنبل عن ابن كثير، والدوري والسوسي عن أبي عمرو، وشعبة عن عاصم.</p>`;
     if (!farsh.length && !usul.length) h += '<p>لا خلاف بين هذه الروايات الثمان في كلمات هذه الآية.</p>';
     if (farsh.length) h += `<h4>اختلاف في حروف الكلمات أو حركاتها (فرش الحروف) — ${ar(farsh.length)}</h4><ul class="qw">${farsh.map(line).join('')}</ul>`;
     if (usul.length) h += `<details><summary>اختلافات الأداء والأصول (صلة الميم وهاء الكناية، والإمالة، وتخفيف الهمز، والنقل) — ${ar(usul.length)}</summary><ul class="qw">${usul.map(line).join('')}</ul></details>`;
-    h += `<details class="rw-box"><summary>الآية في مصاحف الروايات الثمان</summary><dl class="rw-list">${['hafs'].concat(RW_ORDER).map((r) => `<dt>رواية ${RW[r][0]}</dt><dd class="rw-${r}" lang="ar">${esc((e.t || {})[r] || '')}</dd>`).join('')}</dl></details>
+    h += `<details class="rw-box" open><summary>الآية في مصاحف الروايات الثمان، مع الاستماع إلى كل رواية</summary><dl class="rw-list">${['hafs'].concat(RW_ORDER).map((r) => `<dt>رواية ${RW[r][0]}</dt><dd class="rw-${r}" lang="ar">${esc((e.t || {})[r] || '')}</dd>
+        <dd class="rw-ctl">${listenBtn(r)}${(RREC[r] || []).length > 1 ? ` <label>القارئ <select data-v23c="rw-rec" data-r="${r}">${RREC[r].map((x) => `<option value="${x[0]}"${String(x[0]) === String((recOf(r) || [])[0]) ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select></label>` : ''}</dd>`).join('')}</dl></details>
       <p class="src">وبقية القراء العشرة (ابن عامر، وحمزة، والكسائي، وأبو جعفر، ويعقوب، وخلف) تجد قراءاتهم في «النشر» و«الموسوعة القرآنية» وشروح الطيبة أدناه.</p>`;
     return h;
   }
@@ -305,6 +368,7 @@
   });
   const _ayahView = VIEWS.ayah;
   VIEWS.ayah = async function () {
+    stopRw();
     await _ayahView();
     const box = $m.querySelector('.ayah-box');
     if (box && !box.querySelector('[data-v23="show-qiraat"]')) {
@@ -396,6 +460,7 @@
         case 'strict-off': S.settings.strictLinks = false; save(); await VIEWS.ayah(); focusId('type-h'); announce('تعرض الآن كل الأحاديث'); break;
         case 'strict-on': S.settings.strictLinks = true; save(); await VIEWS.ayah(); focusId('type-h'); announce('يعرض ما ذكره المفسرون فقط'); break;
         case 'show-qiraat': setType('qiraat'); break;
+        case 'rw-play': if (rwAudio && b.textContent === 'إيقاف الاستماع') { stopRw(); announce('أُوقف'); } else await playRw(d.r, S.settings.surah, S.settings.ayah, b); break;
         case 'show-sunnah': setType('sunnah'); break;
         case 'jump': focusId(d.t); { const el = byId(d.t); const hh = el && el.querySelector('h3'); if (hh) { hh.tabIndex = -1; hh.focus(); } } break;
         case 'durr': { const box = byId('q-durr'); box.innerHTML = '<p class="loading">جاري التحميل…</p>'; box.innerHTML = await bookAtAyah(extra('durrmasun'), S.settings.surah, S.settings.ayah); const hh = box.querySelector('h3'); if (hh) { hh.tabIndex = -1; hh.focus(); } break; }
@@ -433,6 +498,7 @@
   });
   $m.addEventListener('change', async (e) => {
     const t = e.target; const c = t.dataset.v23c; if (!c) return;
+    if (c === 'rw-rec') { S.settings.rwRec = Object.assign({}, S.settings.rwRec, { [t.dataset.r]: t.value }); save(); stopRw(); const bt = t.closest('dd').querySelector('[data-v23="rw-play"]'); if (bt) bt.outerHTML = listenBtn(t.dataset.r); announce('تم اختيار القارئ'); }
     if (c === 'strict') { S.settings.strictLinks = t.checked; save(); announce(t.checked ? 'يعرض ما ذكره المفسرون فقط' : 'يعرض كل الأحاديث'); }
     if (c === 'az-cat') { S.settings.azCat = t.value; save(); await VIEWS.azkar(); focusId('az-cat'); }
     if (c === 'lib-toc') { const m = await bookIndex(S.libState.key); const x = m.toc[+t.value]; if (x) { S.libState.part = x[2]; S.libState.sec = x[3]; S.libState.para = null; await VIEWS.libbook(); } }
