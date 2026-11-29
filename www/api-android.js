@@ -2,7 +2,7 @@
 /* المنة — طبقة الأندرويد: تقوم مقام واجهة window.api التي يوفرها برنامج الويندوز،
    فيعمل كود البرنامج نفسه على الهاتف دون تغيير في منطقه. */
 (function () {
-  const VERSION = '2.3.0';
+  const VERSION = '2.4.0';
   const Cap = window.Capacitor || null;
   const P = (Cap && Cap.Plugins) || {};
   const native = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
